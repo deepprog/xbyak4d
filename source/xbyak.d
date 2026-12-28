@@ -6644,7 +6644,7 @@ void vmovhpd(Address addr, Xmm x)
  { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x17); }
 void vmovhpd(Xmm x, Operand op1, Operand op2 = Operand())
 {
-    if (!op2.isNone() && !op2.isMEM())
+    if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
     opAVX_X_X_XM(x, op1, op2, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x16);
 }
@@ -6652,7 +6652,7 @@ void vmovhps(Address addr, Xmm x)
  { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX, 0x17); }
 void vmovhps(Xmm x, Operand op1, Operand op2 = Operand())
 {
-    if (!op2.isNone() && !op2.isMEM())
+    if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
     opAVX_X_X_XM(x, op1, op2, T_N8|T_0F|T_W0|T_EVEX, 0x16);
 }
@@ -6666,7 +6666,7 @@ void vmovlpd(Address addr, Xmm x)
  { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x13); }
 void vmovlpd(Xmm x, Operand op1, Operand op2 = Operand())
 {
-    if (!op2.isNone() && !op2.isMEM())
+    if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
     opAVX_X_X_XM(x, op1, op2, T_N8 | T_66 | T_0F | T_EW1 | T_EVEX, 0x12);
 }
@@ -6674,7 +6674,7 @@ void vmovlps(Address addr, Xmm x)
  { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX, 0x13); }
 void vmovlps(Xmm x, Operand op1, Operand op2 = Operand())
 {
-    if (!op2.isNone() && !op2.isMEM())
+    if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
     opAVX_X_X_XM(x, op1, op2, T_N8 | T_0F | T_W0 | T_EVEX, 0x12);
 }

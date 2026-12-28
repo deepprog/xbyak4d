@@ -102,6 +102,44 @@ version (XBYAK64)
 	}
 } // version(XBYAK64)
 
+
+@("vmovhl_mem")
+unittest
+{
+	vmovhl_mem();
+}
+
+void vmovhl_mem()
+{
+	scope tc = TestCount(__FUNCTION__);
+	class Code : CodeGenerator
+	{
+		this()
+		{
+			// the source of vmov{h,l}{pd,ps} must be memory
+			tc.TEST_EXCEPTION!XError({ vmovhpd(xmm1, xmm2); });
+			tc.TEST_EXCEPTION!XError({ vmovhps(xmm1, xmm2); });
+			tc.TEST_EXCEPTION!XError({ vmovlpd(xmm1, xmm2); });
+			tc.TEST_EXCEPTION!XError({ vmovlps(xmm1, xmm2); });
+			tc.TEST_EXCEPTION!XError({ vmovhpd(xmm1, xmm2, xmm3); });
+			tc.TEST_EXCEPTION!XError({ vmovhps(xmm1, xmm2, xmm3); });
+			tc.TEST_EXCEPTION!XError({ vmovlpd(xmm1, xmm2, xmm3); });
+			tc.TEST_EXCEPTION!XError({ vmovlps(xmm1, xmm2, xmm3); });
+			tc.TEST_NO_EXCEPTION({ vmovhpd(xmm1, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovhps(xmm1, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovlpd(xmm1, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovlps(xmm1, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovhpd(xmm1, xmm2, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovhps(xmm1, xmm2, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovlpd(xmm1, xmm2, ptr[eax]); });
+			tc.TEST_NO_EXCEPTION({ vmovlps(xmm1, xmm2, ptr[eax]); });
+		}
+	}
+
+	scope code = new Code();
+}
+
+
 @("compOperand")
 unittest
 {
