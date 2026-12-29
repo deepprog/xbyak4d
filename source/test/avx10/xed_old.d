@@ -1238,10 +1238,50 @@ version (XBYAK64)
             sdump("C4E26ADACB");
             vsm4key4(xmm1, xmm2, ptr[rdx]);
             sdump("C4E26ADA0A");
+
+            vsm4key4(ymm1, ymm2, ymm3);
+            sdump("C4E26EDACB");
+            vsm4key4(ymm1, ymm2, ptr [rdx]);
+            sdump("C4E26EDA0A");
+            vsm4key4(ymm1, ymm18, ptr [rdx+128]);
+            sdump("62F26E20DA4A04");
+
+            vsm4key4(xmm17, xmm2, xmm3);
+            sdump("62E26E08DACB");
+            vsm4key4(ymm17, ymm2, ymm3);
+            sdump("62E26E28DACB");
+
+            vsm4key4(xmm1, xmm18, ptr [rdx+128]);
+            sdump("62F26E00DA4A08");
+            vsm4key4(zmm1, zmm2, zmm3);
+            sdump("62F26E48DACB");
+            vsm4key4(zmm1, zmm2, ptr [rdx+128]);
+            sdump("62F26E48DA4A02");
+
             vsm4rnds4(xmm1, xmm2, xmm3);
             sdump("C4E26BDACB");
             vsm4rnds4(xmm5, xmm6, ptr[rcx + rax * 4]);
             sdump("C4E24BDA2C81");
+
+            vsm4rnds4(ymm1, ymm2, ymm3);
+            sdump("C4E26FDACB");
+            vsm4rnds4(ymm5, ymm6, ptr [rcx+rax*4]);
+            sdump("C4E24FDA2C81");
+            vsm4rnds4(ymm1, ymm18, ptr [rdx+128]);
+            sdump("62F26F20DA4A04");
+
+            vsm4rnds4(xmm17, xmm2, xmm3);
+            sdump("62E26F08DACB");
+            vsm4rnds4(ymm17, ymm2, ymm3);
+            sdump("62E26F28DACB");
+
+            vsm4rnds4(xmm1, xmm18, ptr [rdx+128]);
+            sdump("62F26F00DA4A08");
+            vsm4rnds4(zmm1, zmm2, zmm3);
+            sdump("62F26F48DACB");
+            vsm4rnds4(zmm1, zmm2, ptr [rdx+128]);
+            sdump("62F26F48DA4A02");
+
             vpdpbssd(xmm1, xmm2, xmm3);
             sdump("62F26F0850CB");
             vpdpbssd(ymm1, ymm2, ptr[rax]);
