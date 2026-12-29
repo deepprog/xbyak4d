@@ -425,6 +425,7 @@ enum XBYAK_ERR_LIST = [
     ["ERR_CANT_USE_ABCDH", "can`t use [abcd]h with rex"],
     ["ERR_CANT_INIT_CPUTOPOLOGY", "can`t init CpuTopology"],
     ["ERR_INVALID_CPUMASK_INDEX", "invalid cpumask index"],
+    ["ERR_INVALID_OPMASK", "invalid opmask"],
     ["ERR_INTERNAL", "internal error"] // Put it at last.
 ];
 
@@ -3077,6 +3078,7 @@ static const uint64_t T_ND1 = 1uL << 27; // ND=1
 static const uint64_t T_ZU = 1uL << 28; // ND=ZU
 static const uint64_t T_ALLOW_DIFF_SIZE = 1uL << 29; // allow difference reg size
 static const uint64_t T_ALLOW_ABCDH = 1uL << 30; // allow [abcd]h reg
+static const uint64_t T_NO_MASK = 1uL << 31; // opmask is not supported
     // T_66 = 1, T_F3 = 2, T_F2 = 3
     pragma(inline, true);
     uint32_t getPP(uint64_t type)
@@ -3214,6 +3216,7 @@ static const uint64_t T_ALLOW_ABCDH = 1uL << 30; // allow [abcd]h reg
                     ERR_OPMASK_IS_ALREADY_SET
                 );
         }
+        if (aaa && (type & T_NO_MASK)) mixin(XBYAK_THROW_RET(ERR_INVALID_OPMASK, "0"));
         if (aaa == 0) z = false; // clear T_z if mask is not set
         db(0x62);
         db((R ? 0 : 0x80) | (X3 ? 0 : 0x40) | (B ? 0 : 0x20) | (Rp ? 0 : 0x10) | B4 | mmm);
@@ -4881,10 +4884,8 @@ version (XBYAK_TEST)
     void vmovd(Operand op1, Operand op2, PreferredEncoding enc = DefaultEncoding)
     {
         uint64_t[4] typeTbl = [
-            T_EVEX | T_66 | T_0F | T_W0 | T_N4,
-            T_EVEX | T_66 | T_0F | T_W0 | T_N4, // legacy, avx, avx512
-            T_MUST_EVEX | T_66 | T_0F | T_N4,
-            T_MUST_EVEX | T_F3 | T_0F | T_N4, // avx10.2
+            T_EVEX|T_66|T_0F|T_W0|T_N4|T_NO_MASK, T_EVEX|T_66|T_0F|T_W0|T_N4|T_NO_MASK, // legacy, avx, avx512
+            T_MUST_EVEX|T_66|T_0F|T_N4|T_NO_MASK, T_MUST_EVEX|T_F3|T_0F|T_N4|T_NO_MASK, // avx10.2
         ];
         int[4] codeTbl = [ 0x7E, 0x6E, 0xD6, 0x7E ];
         opAVX10ZeroExt(op1, op2, typeTbl, codeTbl, enc, 32);
@@ -4892,10 +4893,8 @@ version (XBYAK_TEST)
     void vmovw(Operand op1, Operand op2, PreferredEncoding enc = DefaultEncoding)
     {
         uint64_t[4] typeTbl = [
-            T_MUST_EVEX | T_66 | T_MAP5 | T_N2,
-            T_MUST_EVEX | T_66 | T_MAP5 | T_N2, // avx512-fp16
-            T_MUST_EVEX | T_F3 | T_MAP5 | T_N2,
-            T_MUST_EVEX | T_F3 | T_MAP5 | T_N2, // avx10.2
+            T_MUST_EVEX|T_66|T_MAP5|T_N2|T_NO_MASK, T_MUST_EVEX|T_66|T_MAP5|T_N2|T_NO_MASK, // avx512-fp16
+            T_MUST_EVEX|T_F3|T_MAP5|T_N2|T_NO_MASK, T_MUST_EVEX|T_F3|T_MAP5|T_N2|T_NO_MASK, // avx10.2
         ];
         int[4] codeTbl = [ 0x7E, 0x6E, 0x7E, 0x6E ];
         opAVX10ZeroExt(op1, op2, typeTbl, codeTbl, enc, 16|32|64);
@@ -5010,10 +5009,10 @@ void adox(Reg32e reg, Operand op)
         return;
     opRO(reg, op, T_F3 | T_0F38, 0xF6);
 }
-void aesdec(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX, 0xDE, &isXMM_XMMorMEM); }
-void aesdeclast(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX, 0xDF, &isXMM_XMMorMEM); }
-void aesenc(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX, 0xDC, &isXMM_XMMorMEM); }
-void aesenclast(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX, 0xDD, &isXMM_XMMorMEM); }
+void aesdec(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDE, &isXMM_XMMorMEM); }
+void aesdeclast(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDF, &isXMM_XMMorMEM); }
+void aesenc(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDC, &isXMM_XMMorMEM); }
+void aesenclast(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDD, &isXMM_XMMorMEM); }
 void aesimc(Xmm xmm, Operand op) { opSSE(xmm, op, T_66|T_0F38|T_W0, 0xDB, &isXMM_XMMorMEM, NONE); }
 void aeskeygenassist(Xmm xmm, Operand op, uint8_t imm) { opSSE(xmm, op, T_66|T_0F3A, 0xDF, &isXMM_XMMorMEM, imm); }
 void and_(Operand op, uint32_t imm) { opOI(op, imm, 0x20, 4); }
@@ -6190,13 +6189,13 @@ void vaddsubpd(Xmm xmm, Operand op1, Operand op2 = Operand())
 void vaddsubps(Xmm xmm, Operand op1, Operand op2 = Operand())
  { opAVX_X_X_XM(xmm, op1, op2, T_F2|T_0F|T_YMM, 0xD0); }
 void vaesdec(Xmm xmm, Operand op1, Operand op2 = Operand())
- { opAVX_X_X_XM(xmm, op1, op2, T_66 | T_0F38 | T_YMM | T_EVEX, 0xDE); }
+ { opAVX_X_X_XM(xmm, op1, op2, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDE); }
 void vaesdeclast(Xmm xmm, Operand op1, Operand op2 = Operand())
- { opAVX_X_X_XM(xmm, op1, op2, T_66 | T_0F38 | T_YMM | T_EVEX, 0xDF); }
+ { opAVX_X_X_XM(xmm, op1, op2, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDF); }
 void vaesenc(Xmm xmm, Operand op1, Operand op2 = Operand())
- { opAVX_X_X_XM(xmm, op1, op2, T_66 | T_0F38 | T_YMM | T_EVEX, 0xDC); }
+ { opAVX_X_X_XM(xmm, op1, op2, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDC); }
 void vaesenclast(Xmm xmm, Operand op1, Operand op2 = Operand())
- { opAVX_X_X_XM(xmm, op1, op2, T_66 | T_0F38 | T_YMM | T_EVEX, 0xDD); }
+ { opAVX_X_X_XM(xmm, op1, op2, T_66|T_0F38|T_YMM|T_EVEX|T_NO_MASK, 0xDD); }
 void vaesimc(Xmm xm, Operand op)
  { opAVX_X_XM_IMM(xm, op, T_66|T_0F38|T_W0, 0xDB); }
 void vaeskeygenassist(Xmm xm, Operand op, uint8_t imm)
@@ -6373,8 +6372,8 @@ void vcmpunordpd(Xmm x1, Xmm x2, Operand op) { vcmppd(x1, x2, op, 3); }
 void vcmpunordps(Xmm x1, Xmm x2, Operand op) { vcmpps(x1, x2, op, 3); }
 void vcmpunordsd(Xmm x1, Xmm x2, Operand op) { vcmpsd(x1, x2, op, 3); }
 void vcmpunordss(Xmm x1, Xmm x2, Operand op) { vcmpss(x1, x2, op, 3); }
-void vcomisd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_SAE_X, 0x2F); }
-void vcomiss(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N4|T_0F|T_W0|T_EVEX|T_SAE_X, 0x2F); }
+void vcomisd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_SAE_X|T_NO_MASK, 0x2F); }
+void vcomiss(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N4|T_0F|T_W0|T_EVEX|T_SAE_X|T_NO_MASK, 0x2F); }
 void vcvtdq2pd(Xmm x, Operand op)
  { opCvt_xx_xy_yz(x, op, T_0F | T_F3 | T_YMM | T_EVEX | T_W0 | T_B32 | T_N8 | T_N_VL, 0xE6); }
 void vcvtdq2ps(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_0F|T_W0|T_YMM|T_EVEX|T_ER_Z|T_B32, 0x5B); }
@@ -6397,25 +6396,25 @@ void vcvtps2pd(Xmm x, Operand op)
 void vcvtps2ph(Operand op, Xmm x, uint8_t imm)
  { opCvt_xx_xy_yz(x, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_N8 | T_N_VL | T_SAE_Y | T_M_K, 0x1D, imm); }
 void vcvtsd2si(Reg32 r, Operand op)
- { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W0 | T_EVEX | T_N4 | T_ER_X, 0x2D); }
+ { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W0 | T_EVEX | T_NO_MASK | T_N4 | T_ER_X, 0x2D); }
 void vcvtsd2ss(Xmm x1, Xmm x2, Operand op)
  { opAVX_X_X_XM(x1, x2, op, T_N8|T_F2|T_0F|T_EW1|T_EVEX|T_ER_X, 0x5A); }
 void vcvtsi2sd(Xmm x1, Xmm x2, Operand op)
- { opCvtSi2X(x1, x2, op, T_0F | T_F2 | T_EVEX, T_W1 | T_EW1 | T_ER_R | T_N8, T_W0 | T_N4, 0x2A); }
+ { opCvtSi2X(x1, x2, op, T_0F | T_F2 | T_EVEX | T_NO_MASK, T_W1 | T_EW1 | T_ER_R | T_N8, T_W0 | T_N4, 0x2A); }
 void vcvtsi2ss(Xmm x1, Xmm x2, Operand op)
- { opCvtSi2X(x1, x2, op, T_0F | T_F3 | T_EVEX | T_ER_R, T_W1 | T_EW1 | T_N8, T_W0 | T_N4, 0x2A); }
+ { opCvtSi2X(x1, x2, op, T_0F | T_F3 | T_EVEX | T_NO_MASK | T_ER_R, T_W1 | T_EW1 | T_N8, T_W0 | T_N4, 0x2A); }
 void vcvtss2sd(Xmm x1, Xmm x2, Operand op)
  { opAVX_X_X_XM(x1, x2, op, T_N4|T_F3|T_0F|T_W0|T_EVEX|T_SAE_X, 0x5A); }
 void vcvtss2si(Reg32 r, Operand op)
- { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W0 | T_EVEX | T_ER_X | T_N8, 0x2D); }
+ { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W0 | T_EVEX | T_NO_MASK | T_ER_X | T_N8, 0x2D); }
 void vcvttpd2dq(Xmm x, Operand op)
  { opCvt_xx_yx_zy(x, op, T_66 | T_0F | T_YMM | T_EVEX |T_EW1 | T_B64 | T_SAE_Z, 0xE6); }
 void vcvttps2dq(Xmm xm, Operand op)
  { opAVX_X_XM_IMM(xm, op, T_F3|T_0F|T_W0|T_YMM|T_EVEX|T_SAE_Z|T_B32, 0x5B); }
 void vcvttsd2si(Reg32 r, Operand op)
- { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W0 | T_EVEX | T_N4 | T_SAE_X, 0x2C); }
+ { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W0 | T_EVEX | T_NO_MASK | T_N4 | T_SAE_X, 0x2C); }
 void vcvttss2si(Reg32 r, Operand op)
- { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W0 | T_EVEX | T_SAE_X | T_N8, 0x2C); }
+ { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W0 | T_EVEX | T_NO_MASK | T_SAE_X | T_N8, 0x2C); }
 void vdivpd(Xmm xmm, Operand op1, Operand op2 = Operand())
  { opAVX_X_X_XM(xmm, op1, op2, T_0F | T_66 | T_EW1 | T_YMM | T_EVEX | T_ER_Z | T_B64, 0x5E); }
 void vdivps(Xmm xmm, Operand op1, Operand op2 = Operand())
@@ -6444,7 +6443,7 @@ void vextractps(Operand op, Xmm x, uint8_t imm)
 {
     if (!((op.isREG(32) || op.isMEM()) && x.isXMM()))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x, null, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_N4, 0x17, imm);
+    opVex(x, null, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_NO_MASK | T_N4, 0x17, imm);
 }
 void vfmadd132pd(Xmm x1, Xmm x2, Operand op)
  { opAVX_X_X_XM(x1, x2, op, T_66 | T_0F38 | T_W1 | T_EW1 | T_YMM | T_EVEX | T_ER_Z | T_B64, 0x98); }
@@ -6592,7 +6591,7 @@ void vinserti128(Ymm y1, Ymm y2, Operand op, uint8_t imm)
     opVex(y1, y2, op, T_0F3A | T_66 | T_W0 | T_YMM, 0x38, imm);
 }
 void vinsertps(Xmm x1, Xmm x2, Operand op, uint8_t imm)
- { opAVX_X_X_XM(x1, x2, op, T_N4 | T_66 | T_0F3A | T_W0 | T_EVEX, 0x21, imm); }
+ { opAVX_X_X_XM(x1, x2, op, T_N4|T_66|T_0F3A|T_W0|T_EVEX|T_NO_MASK, 0x21, imm); }
 void vlddqu(Xmm x, Address addr) { opAVX_X_X_XM(x, cvtIdx0(x), addr, T_0F | T_F2 | T_W0 | T_YMM, 0xF0); }
 void vldmxcsr(Address addr) { opAVX_X_X_XM(xm2, xm0, addr, T_0F, 0xAE); }
 void vmaskmovdqu(Xmm x1, Xmm x2) { opAVX_X_X_XM(x1, xm0, x2, T_0F | T_66, 0xF7); }
@@ -6638,45 +6637,45 @@ void vmovhlps(Xmm x1, Xmm x2, Operand op = Operand())
 {
     if (!op.isNone() && !op.isXMM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x1, x2, op, T_0F | T_EVEX | T_W0, 0x12);
+    opAVX_X_X_XM(x1, x2, op, T_0F|T_EVEX|T_NO_MASK|T_W0, 0x12);
 }
 void vmovhpd(Address addr, Xmm x)
- { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x17); }
+ { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_NO_MASK, 0x17); }
 void vmovhpd(Xmm x, Operand op1, Operand op2 = Operand())
 {
     if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x, op1, op2, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x16);
+    opAVX_X_X_XM(x, op1, op2, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_NO_MASK, 0x16);
 }
 void vmovhps(Address addr, Xmm x)
- { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX, 0x17); }
+ { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX|T_NO_MASK, 0x17); }
 void vmovhps(Xmm x, Operand op1, Operand op2 = Operand())
 {
     if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x, op1, op2, T_N8|T_0F|T_W0|T_EVEX, 0x16);
+    opAVX_X_X_XM(x, op1, op2, T_N8|T_0F|T_W0|T_EVEX|T_NO_MASK, 0x16);
 }
 void vmovlhps(Xmm x1, Xmm x2, Operand op = Operand())
 {
     if (!op.isNone() && !op.isXMM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x1, x2, op, T_0F | T_EVEX | T_W0, 0x16);
+    opAVX_X_X_XM(x1, x2, op, T_0F|T_EVEX|T_NO_MASK|T_W0, 0x16);
 }
 void vmovlpd(Address addr, Xmm x)
- { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX, 0x13); }
+ { opAVX_X_X_XM(x, xm0, addr, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_NO_MASK, 0x13); }
 void vmovlpd(Xmm x, Operand op1, Operand op2 = Operand())
 {
     if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x, op1, op2, T_N8 | T_66 | T_0F | T_EW1 | T_EVEX, 0x12);
+    opAVX_X_X_XM(x, op1, op2, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_NO_MASK, 0x12);
 }
 void vmovlps(Address addr, Xmm x)
- { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX, 0x13); }
+ { opAVX_X_X_XM(x, xm0, addr, T_N8|T_0F|T_W0|T_EVEX|T_NO_MASK, 0x13); }
 void vmovlps(Xmm x, Operand op1, Operand op2 = Operand())
 {
     if (!(op2.isNone() ? op1 : op2).isMEM())
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opAVX_X_X_XM(x, op1, op2, T_N8 | T_0F | T_W0 | T_EVEX, 0x12);
+    opAVX_X_X_XM(x, op1, op2, T_N8|T_0F|T_W0|T_EVEX|T_NO_MASK, 0x12);
 }
 void vmovmskpd(Reg r, Xmm x)
 {
@@ -6690,29 +6689,13 @@ void vmovmskps(Reg r, Xmm x)
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
     opAVX_X_X_XM(x.isXMM() ? Xmm(r.getIdx()) : Ymm(r.getIdx()), cvtIdx0(x), x, T_0F | T_W0 | T_YMM, 0x50);
 }
-void vmovntdq(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_66 | T_YMM | T_EVEX | T_W0, 0xE7); }
-void vmovntdqa(Xmm x, Address addr) { opVex(x, null, addr, T_0F38 | T_66 | T_YMM | T_EVEX | T_W0, 0x2A); }
-void vmovntpd(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_66 | T_YMM | T_EVEX | T_EW1, 0x2B); }
-void vmovntps(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_YMM | T_EVEX | T_W0, 0x2B); }
-void vmovq(Address addr, Xmm x)
- { opAVX_X_X_XM(x, xm0, addr, T_0F | T_66 | T_EVEX | T_EW1 | T_N8, x.getIdx() < 16 ? 0xD6 : 0x7E); }
-void vmovq(Xmm x, Address addr)
-{
-    uint64_t type;
-    uint8_t code;
-    if (x.getIdx() < 16)
-    {
-        type = T_0F | T_F3;
-        code = 0x7E;
-    }
-    else
-    {
-        type = T_0F | T_66 | T_EVEX | T_EW1 | T_N8;
-        code = 0x6E;
-    }
-    opAVX_X_X_XM(x, xm0, addr, type, code);
-}
-void vmovq(Xmm x1, Xmm x2) { opAVX_X_X_XM(x1, xm0, x2, T_0F | T_F3 | T_EVEX | T_EW1 | T_N8, 0x7E); }
+void vmovntdq(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_66 | T_YMM | T_EVEX | T_NO_MASK | T_W0, 0xE7); }
+void vmovntdqa(Xmm x, Address addr) { opVex(x, null, addr, T_0F38 | T_66 | T_YMM | T_EVEX | T_NO_MASK | T_W0, 0x2A); }
+void vmovntpd(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_66 | T_YMM | T_EVEX | T_NO_MASK | T_EW1, 0x2B); }
+void vmovntps(Address addr, Xmm x) { opVex(x, null, addr, T_0F | T_YMM | T_EVEX | T_NO_MASK | T_W0, 0x2B); }
+void vmovq(Address addr, Xmm x) { opAVX_X_X_XM(x, xm0, addr, T_0F | T_66 | T_EVEX | T_NO_MASK | T_EW1 | T_N8, x.getIdx() < 16 ? 0xD6 : 0x7E); }
+void vmovq(Xmm x, Address addr) { uint64_t type; uint8_t code; if (x.getIdx() < 16) { type = T_0F | T_F3; code = 0x7E; } else { type = T_0F | T_66 | T_EVEX | T_NO_MASK | T_EW1 | T_N8; code = 0x6E; } opAVX_X_X_XM(x, xm0, addr, type, code); }
+void vmovq(Xmm x1, Xmm x2) { opAVX_X_X_XM(x1, xm0, x2, T_0F | T_F3 | T_EVEX | T_NO_MASK | T_EW1 | T_N8, 0x7E); }
 void vmovsd(Address addr, Xmm x) { opAVX_X_X_XM(x, xm0, addr, T_N8|T_F2|T_0F|T_EW1|T_EVEX | T_M_K, 0x11); }
 void vmovsd(Xmm x, Address addr) { opAVX_X_X_XM(x, xm0, addr, T_N8|T_F2|T_0F|T_EW1|T_EVEX, 0x10); }
 void vmovsd(Xmm x1, Xmm x2, Operand op = Operand())
@@ -6801,7 +6784,7 @@ void vpclmulhqlqdq(Xmm x1, Xmm x2, Operand op) { vpclmulqdq(x1, x2, op, 0x01); }
 void vpclmullqhqdq(Xmm x1, Xmm x2, Operand op) { vpclmulqdq(x1, x2, op, 0x10); }
 void vpclmullqlqdq(Xmm x1, Xmm x2, Operand op) { vpclmulqdq(x1, x2, op, 0x00); }
 void vpclmulqdq(Xmm x1, Xmm x2, Operand op, uint8_t imm)
- { opAVX_X_X_XM(x1, x2, op, T_66 | T_0F3A | T_W0 | T_YMM | T_EVEX, 0x44, imm); }
+ { opAVX_X_X_XM(x1, x2, op, T_66|T_0F3A|T_W0|T_YMM|T_EVEX|T_NO_MASK, 0x44, imm); }
 void vpcmpeqb(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM, 0x74); }
 void vpcmpeqd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM, 0x76); }
 void vpcmpeqq(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_YMM, 0x29); }
@@ -6858,19 +6841,19 @@ void vpextrb(Operand op, Xmm x, uint8_t imm)
 {
     if (!((op.isREG(8 | 16 | i32e) || op.isMEM()) && x.isXMM()))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x, null, op, T_0F3A | T_66 | T_EVEX | T_N1, 0x14, imm);
+    opVex(x, null, op, T_0F3A | T_66 | T_EVEX | T_NO_MASK | T_N1, 0x14, imm);
 }
 void vpextrd(Operand op, Xmm x, uint8_t imm)
 {
     if (!((op.isREG(32) || op.isMEM()) && x.isXMM()))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x, null, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_N4, 0x16, imm);
+    opVex(x, null, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_NO_MASK | T_N4, 0x16, imm);
 }
 void vpextrq(Operand op, Xmm x, uint8_t imm)
 {
     if (!((op.isREG(64) || op.isMEM()) && x.isXMM()))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x, null, op, T_0F3A | T_66 | T_W1 | T_EVEX | T_EW1 | T_N8, 0x16, imm);
+    opVex(x, null, op, T_0F3A | T_66 | T_W1 | T_EVEX | T_EW1 | T_NO_MASK | T_N8, 0x16, imm);
 }
 void vpextrw(Operand op, Xmm x, uint8_t imm)
 {
@@ -6882,7 +6865,7 @@ void vpextrw(Operand op, Xmm x, uint8_t imm)
     }
     else
     {
-        opVex(x, null, op, T_0F3A | T_66 | T_EVEX | T_N2, 0x15, imm);
+        opVex(x, null, op, T_0F3A | T_66 | T_EVEX | T_NO_MASK | T_N2, 0x15, imm);
     }
 }
 void vpgatherdd(Xmm x1, Address addr, Xmm x2) { opGather(x1, addr, x2, T_0F38|T_66|T_YMM|T_VSIB|T_W0, 0x90, 1); }
@@ -6900,25 +6883,25 @@ void vpinsrb(Xmm x1, Xmm x2, Operand op, uint8_t imm)
 {
     if (!(x1.isXMM() && x2.isXMM() && (op.isREG(32) || op.isMEM())))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x1, x2, op, T_0F3A | T_66 | T_EVEX | T_N1, 0x20, imm);
+    opVex(x1, x2, op, T_0F3A | T_66 | T_EVEX | T_NO_MASK | T_N1, 0x20, imm);
 }
 void vpinsrd(Xmm x1, Xmm x2, Operand op, uint8_t imm)
 {
     if (!(x1.isXMM() && x2.isXMM() && (op.isREG(32) || op.isMEM())))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x1, x2, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_N4, 0x22, imm);
+    opVex(x1, x2, op, T_0F3A | T_66 | T_W0 | T_EVEX | T_NO_MASK | T_N4, 0x22, imm);
 }
 void vpinsrq(Xmm x1, Xmm x2, Operand op, uint8_t imm)
 {
     if (!(x1.isXMM() && x2.isXMM() && (op.isREG(64) || op.isMEM())))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x1, x2, op, T_0F3A | T_66 | T_W1 | T_EVEX | T_EW1 | T_N8, 0x22, imm);
+    opVex(x1, x2, op, T_0F3A | T_66 | T_W1 | T_EVEX | T_EW1 | T_NO_MASK | T_N8, 0x22, imm);
 }
 void vpinsrw(Xmm x1, Xmm x2, Operand op, uint8_t imm)
 {
     if (!(x1.isXMM() && x2.isXMM() && (op.isREG(32) || op.isMEM())))
         mixin(XBYAK_THROW(ERR_BAD_COMBINATION));
-    opVex(x1, x2, op, T_0F | T_66 | T_EVEX | T_N2, 0xC4, imm);
+    opVex(x1, x2, op, T_0F | T_66 | T_EVEX | T_NO_MASK | T_N2, 0xC4, imm);
 }
 void vpmaddubsw(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_YMM|T_EVEX, 0x04); }
 void vpmaddwd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM|T_EVEX, 0xF5); }
@@ -6964,7 +6947,7 @@ void vpmulld(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|
 void vpmullw(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM|T_EVEX, 0xD5); }
 void vpmuludq(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX|T_B64, 0xF4); }
 void vpor(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM, 0xEB); }
-void vpsadbw(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM|T_EVEX, 0xF6); }
+void vpsadbw(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_YMM|T_EVEX|T_NO_MASK, 0xF6); }
 void vpshufb(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_YMM|T_EVEX, 0x00); }
 void vpshufd(Xmm xm, Operand op, uint8_t imm) { opAVX_X_XM_IMM(xm, op, T_66|T_0F|T_W0|T_YMM|T_EVEX|T_B32, 0x70, imm); }
 void vpshufhw(Xmm xm, Operand op, uint8_t imm) { opAVX_X_XM_IMM(xm, op, T_F3|T_0F|T_YMM|T_EVEX, 0x70, imm); }
@@ -6977,7 +6960,7 @@ void vpslld(Xmm x, Operand op, uint8_t imm)
 void vpslld(Xmm x1, Xmm x2, Operand op)
  { opAVX_X_X_XM(x1, x2, op, T_N16 | T_66 | T_0F | T_W0 | T_YMM | T_EVEX, 0xF2); }
 void vpslldq(Xmm x, Operand op, uint8_t imm)
- { opAVX_X_X_XM(Xmm(x.getKind(), 7), x, op, T_66|T_0F|T_YMM|T_EVEX_IF_MEM, 0x73, imm); }
+ { opAVX_X_X_XM(Xmm(x.getKind(), 7), x, op, T_66|T_0F|T_YMM|T_EVEX_IF_MEM|T_NO_MASK, 0x73, imm); }
 void vpsllq(Xmm x, Operand op, uint8_t imm)
  { opAVX_X_X_XM(Xmm(x.getKind(), 6), x, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX_IF_MEM|T_B64, 0x73, imm); }
 void vpsllq(Xmm x1, Xmm x2, Operand op)
@@ -7005,7 +6988,7 @@ void vpsrld(Xmm x, Operand op, uint8_t imm)
 void vpsrld(Xmm x1, Xmm x2, Operand op)
  { opAVX_X_X_XM(x1, x2, op, T_N16 | T_66 | T_0F | T_W0 | T_YMM | T_EVEX, 0xD2); }
 void vpsrldq(Xmm x, Operand op, uint8_t imm)
- { opAVX_X_X_XM(Xmm(x.getKind(), 3), x, op, T_66|T_0F|T_YMM|T_EVEX_IF_MEM, 0x73, imm); }
+ { opAVX_X_X_XM(Xmm(x.getKind(), 3), x, op, T_66|T_0F|T_YMM|T_EVEX_IF_MEM|T_NO_MASK, 0x73, imm); }
 void vpsrlq(Xmm x, Operand op, uint8_t imm)
  { opAVX_X_X_XM(Xmm(x.getKind(), 2), x, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX_IF_MEM|T_B64, 0x73, imm); }
 void vpsrlq(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_N16|T_66|T_0F|T_EW1|T_YMM|T_EVEX, 0xD3); }
@@ -7066,8 +7049,8 @@ void vsm3msg1(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_0F38|T_W0
 void vsm3msg2(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_W0|T_EVEX, 0xDA); }
 void vsm3rnds2(Xmm x1, Xmm x2, Operand op, uint8_t imm)
  { opAVX_X_X_XM(x1, x2, op, T_66 | T_0F3A | T_W0 | T_EVEX, 0xDE, imm); }
-void vsm4key4(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_F3|T_0F38|T_W0|T_EVEX, 0xDA); }
-void vsm4rnds4(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_F2|T_0F38|T_W0|T_EVEX, 0xDA); }
+void vsm4key4(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_F3|T_0F38|T_W0|T_EVEX|T_NO_MASK, 0xDA); }
+void vsm4rnds4(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_F2|T_0F38|T_W0|T_EVEX|T_NO_MASK, 0xDA); }
 void vsqrtpd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX|T_ER_Z|T_B64, 0x51); }
 void vsqrtps(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_0F|T_W0|T_YMM|T_EVEX|T_ER_Z|T_B32, 0x51); }
 void vsqrtsd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_N8|T_F2|T_0F|T_EW1|T_EVEX|T_ER_X, 0x51); }
@@ -7083,8 +7066,8 @@ void vsubss(Xmm xmm, Operand op1, Operand op2 = Operand())
  { opAVX_X_X_XM(xmm, op1, op2, T_0F | T_F3 | T_W0 | T_EVEX | T_ER_X | T_N4, 0x5C); }
 void vtestpd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_66|T_0F38|T_YMM, 0x0F); }
 void vtestps(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_66|T_0F38|T_YMM, 0x0E); }
-void vucomisd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_SAE_X, 0x2E); }
-void vucomiss(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N4|T_0F|T_W0|T_EVEX|T_SAE_X, 0x2E); }
+void vucomisd(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N8|T_66|T_0F|T_EW1|T_EVEX|T_SAE_X|T_NO_MASK, 0x2E); }
+void vucomiss(Xmm xm, Operand op) { opAVX_X_XM_IMM(xm, op, T_N4|T_0F|T_W0|T_EVEX|T_SAE_X|T_NO_MASK, 0x2E); }
 void vunpckhpd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX|T_B64, 0x15); }
 void vunpckhps(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_0F|T_W0|T_YMM|T_EVEX|T_B32, 0x15); }
 void vunpcklpd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_EW1|T_YMM|T_EVEX|T_B64, 0x14); }
@@ -7431,16 +7414,12 @@ version (XBYAK64)
         opSSE(Reg64(xmm.getIdx()), op, T_66 | T_0F3A, 0x22, null, imm);
     }
     void senduipi(Reg64 r) { opRR(Reg32(6), r.cvt32(), T_F3 | T_0F, 0xC7); }
-    void vcvtss2si(Reg64 r, Operand op)
-     { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W1 | T_EVEX | T_EW1 | T_ER_X | T_N8, 0x2D); }
-    void vcvttss2si(Reg64 r, Operand op)
-     { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W1 | T_EVEX | T_EW1 | T_SAE_X | T_N8, 0x2C); }
-    void vcvtsd2si(Reg64 r, Operand op)
-     { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W1 | T_EVEX | T_EW1 | T_N4 | T_ER_X, 0x2D); }
-    void vcvttsd2si(Reg64 r, Operand op)
-     { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W1 | T_EVEX | T_EW1 | T_N4 | T_SAE_X, 0x2C); }
-    void vmovq(Xmm x, Reg64 r) { opAVX_X_X_XM(x, xm0, r, T_66 | T_0F | T_W1 | T_EVEX | T_EW1, 0x6E); }
-    void vmovq(Reg64 r, Xmm x) { opAVX_X_X_XM(x, xm0, r, T_66 | T_0F | T_W1 | T_EVEX | T_EW1, 0x7E); }
+    void vcvtss2si(Reg64 r, Operand op) { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W1 | T_EVEX | T_NO_MASK | T_EW1 | T_ER_X | T_N8, 0x2D); }
+    void vcvttss2si(Reg64 r, Operand op) { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F3 | T_W1 | T_EVEX | T_NO_MASK | T_EW1 | T_SAE_X | T_N8, 0x2C); }
+    void vcvtsd2si(Reg64 r, Operand op) { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W1 | T_EVEX | T_NO_MASK | T_EW1 | T_N4 | T_ER_X, 0x2D); }
+    void vcvttsd2si(Reg64 r, Operand op) { opAVX_X_X_XM(Xmm(r.getIdx()), xm0, op, T_0F | T_F2 | T_W1 | T_EVEX | T_NO_MASK | T_EW1 | T_N4 | T_SAE_X, 0x2C); }
+    void vmovq(Xmm x, Reg64 r) { opAVX_X_X_XM(x, xm0, r, T_66 | T_0F | T_W1 | T_EVEX | T_NO_MASK | T_EW1, 0x6E); }
+    void vmovq(Reg64 r, Xmm x) { opAVX_X_X_XM(x, xm0, r, T_66 | T_0F | T_W1 | T_EVEX | T_NO_MASK | T_EW1, 0x7E); }
     void jmpabs(uint64_t addr) { db(0xD5); db(0x00); db(0xA1); dq(addr); }
     void push2(Reg64 r1, Reg64 r2) { opROO(r1, r2, Reg64(6), T_APX|T_ND1|T_W0, 0xFF); }
     void push2p(Reg64 r1, Reg64 r2) { opROO(r1, r2, Reg64(6), T_APX|T_ND1|T_W1, 0xFF); }
@@ -7784,13 +7763,13 @@ else
     void vcmpunordps(Opmask k, Xmm x, Operand op) { vcmpps(k, x, op, 3); }
     void vcmpunordsd(Opmask k, Xmm x, Operand op) { vcmpsd(k, x, op, 3); }
     void vcmpunordss(Opmask k, Xmm x, Operand op) { vcmpss(k, x, op, 3); }
-    void vcomisbf16(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_66|T_MAP5|T_W0|T_MUST_EVEX, 0x2F); }
-    void vcomish(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX, 0x2F); }
+    void vcomisbf16(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_66|T_MAP5|T_W0|T_MUST_EVEX|T_NO_MASK, 0x2F); }
+    void vcomish(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2F); }
     void vcompresspd(Operand op, Xmm x) { opAVX_X_XM_IMM(x, op, T_N8|T_66|T_0F38|T_EW1|T_YMM|T_MUST_EVEX|T_M_K, 0x8A); }
     void vcompressps(Operand op, Xmm x) { opAVX_X_XM_IMM(x, op, T_N4|T_66|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x8A); }
-    void vcomxsd(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N8|T_F2|T_0F|T_EW1|T_SAE_X|T_MUST_EVEX, 0x2F); }
-    void vcomxsh(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_F3|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX, 0x2F); }
-    void vcomxss(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N4|T_F3|T_0F|T_W0|T_SAE_X|T_MUST_EVEX, 0x2F); }
+    void vcomxsd(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N8|T_F2|T_0F|T_EW1|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2F); }
+    void vcomxsh(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N2|T_F3|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2F); }
+    void vcomxss(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_N4|T_F3|T_0F|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2F); }
     void vcvt2ph2bf8(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_N16|T_N_VL|T_F2|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_B16, 0x74); }
     void vcvt2ph2bf8s(Xmm x1, Xmm x2, Operand op)
@@ -7876,24 +7855,21 @@ else
     void vcvtsd2sh(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_N8|T_F2|T_MAP5|T_EW1|T_ER_X|T_MUST_EVEX, 0x5A); }
     void vcvtsd2usi(Reg32e r, Operand op)
-    {
-        uint64_t type = (T_N8|T_F2|T_0F|T_ER_X|T_MUST_EVEX)|(r.isREG(64) ? T_EW1 : T_W0);
-        opVex(r, xm0, op, type, 0x79);
-    }
+     { opCvtX2Si(r, op, T_N8|T_F2|T_0F|T_ER_X|T_MUST_EVEX|T_NO_MASK, 0x79); }
     void vcvtsh2sd(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_N2|T_F3|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX, 0x5A); }
     void vcvtsh2si(Reg32e r, Operand op)
-     { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_ER_X|T_MUST_EVEX, 0x2D); }
+     { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_ER_X|T_MUST_EVEX|T_NO_MASK, 0x2D); }
     void vcvtsh2ss(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_N2|T_MAP6|T_W0|T_SAE_X|T_MUST_EVEX, 0x13); }
     void vcvtsh2usi(Reg32e r, Operand op)
-     { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_ER_X|T_MUST_EVEX, 0x79); }
+     { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_ER_X|T_MUST_EVEX|T_NO_MASK, 0x79); }
     void vcvtsi2sh(Xmm x1, Xmm x2, Operand op)
-     { opCvtSi2X(x1, x2, op, T_F3|T_MAP5|T_ER_R|T_MUST_EVEX|T_M_K, T_EW1 | T_N8, T_W0 | T_N4, 0x2A); }
+     { opCvtSi2X(x1, x2, op, T_F3|T_MAP5|T_ER_R|T_MUST_EVEX|T_M_K|T_NO_MASK, T_EW1 | T_N8, T_W0 | T_N4, 0x2A); }
     void vcvtss2sh(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_N4|T_MAP5|T_W0|T_ER_X|T_MUST_EVEX, 0x1D); }
     void vcvtss2usi(Reg32e r, Operand op)
-     { opCvtX2Si(r, op, T_N4|T_F3|T_0F|T_ER_X|T_MUST_EVEX, 0x79); }
+     { opCvtX2Si(r, op, T_N4|T_F3|T_0F|T_ER_X|T_MUST_EVEX|T_NO_MASK, 0x79); }
     void vcvttbf162ibs(Xmm x, Operand op)
      { opAVX_X_XM_IMM(x, op, T_F2|T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_B16, 0x68); }
     void vcvttbf162iubs(Xmm x, Operand op)
@@ -7946,14 +7922,14 @@ else
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_66|T_0F|T_W0|T_YMM|T_SAE_Y|T_MUST_EVEX|T_B32, 0x78); }
     void vcvttps2uqqs(Xmm x, Operand op)
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_66|T_MAP5|T_W0|T_YMM|T_SAE_Y|T_MUST_EVEX|T_B32, 0x6C); }
-    void vcvttsd2sis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x6D); }
-    void vcvttsd2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_0F|T_SAE_X|T_MUST_EVEX, 0x78); }
-    void vcvttsd2usis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x6C); }
-    void vcvttsh2si(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x2C); }
-    void vcvttsh2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x78); }
-    void vcvttss2sis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x6D); }
-    void vcvttss2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_0F|T_SAE_X|T_MUST_EVEX, 0x78); }
-    void vcvttss2usis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX, 0x6C); }
+    void vcvttsd2sis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x6D); }
+    void vcvttsd2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_0F|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x78); }
+    void vcvttsd2usis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N8|T_F2|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x6C); }
+    void vcvttsh2si(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2C); }
+    void vcvttsh2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N2|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x78); }
+    void vcvttss2sis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x6D); }
+    void vcvttss2usi(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_0F|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x78); }
+    void vcvttss2usis(Reg32e r, Operand op) { opCvtX2Si(r, op, T_N4|T_F3|T_MAP5|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x6C); }
     void vcvtudq2pd(Xmm x, Operand op)
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_0F|T_W0|T_YMM|T_MUST_EVEX|T_B32, 0x7A); }
     void vcvtudq2ph(Xmm x, Operand op)
@@ -7967,11 +7943,11 @@ else
     void vcvtuqq2ps(Xmm x, Operand op)
      { opCvt_xx_yx_zy(x, op, T_F2|T_0F|T_EW1|T_YMM|T_ER_Z|T_MUST_EVEX|T_B64, 0x7A); }
     void vcvtusi2sd(Xmm x1, Xmm x2, Operand op)
-     { opCvtSi2X(x1, x2, op, T_F2|T_0F|T_MUST_EVEX, T_W1|T_EW1|T_ER_R|T_N8, T_W0|T_N4, 0x7B); }
+     { opCvtSi2X(x1, x2, op, T_F2|T_0F|T_MUST_EVEX|T_NO_MASK, T_W1|T_EW1|T_ER_R|T_N8, T_W0|T_N4, 0x7B); }
     void vcvtusi2sh(Xmm x1, Xmm x2, Operand op)
-     { opCvtSi2X(x1, x2, op, T_F3|T_MAP5|T_ER_R|T_MUST_EVEX|T_M_K, T_EW1 | T_N8, T_W0 | T_N4, 0x7B); }
+     { opCvtSi2X(x1, x2, op, T_F3|T_MAP5|T_ER_R|T_MUST_EVEX|T_M_K|T_NO_MASK, T_EW1 | T_N8, T_W0 | T_N4, 0x7B); }
     void vcvtusi2ss(Xmm x1, Xmm x2, Operand op)
-     { opCvtSi2X(x1, x2, op, T_F3|T_0F|T_MUST_EVEX|T_ER_R, T_W1|T_EW1|T_N8, T_W0|T_N4, 0x7B); }
+     { opCvtSi2X(x1, x2, op, T_F3|T_0F|T_MUST_EVEX|T_NO_MASK|T_ER_R, T_W1|T_EW1|T_N8, T_W0|T_N4, 0x7B); }
     void vcvtuw2ph(Xmm x, Operand op)
      { opAVX_X_XM_IMM(x, op, T_F2|T_MAP5|T_W0|T_YMM|T_ER_Z|T_MUST_EVEX|T_B16, 0x7D); }
     void vcvtw2ph(Xmm x, Operand op)
@@ -8350,13 +8326,13 @@ else
     {
         if (k.getOpmaskIdx() != 0)
             mixin(XBYAK_THROW(ERR_OPMASK_IS_ALREADY_SET));
-        opAVX_K_X_XM(k, x, op, T_F2|T_0F38|T_YMM|T_EVEX|T_W0|T_B32, 0x68);
+        opAVX_K_X_XM(k, x, op, T_F2|T_0F38|T_YMM|T_EVEX|T_NO_MASK|T_W0|T_B32, 0x68);
     }
     void vp2intersectq(Opmask k, Xmm x, Operand op)
     {
         if (k.getOpmaskIdx() != 0)
             mixin(XBYAK_THROW(ERR_OPMASK_IS_ALREADY_SET));
-        opAVX_K_X_XM(k, x, op, T_F2|T_0F38|T_YMM|T_EVEX|T_EW1|T_B64, 0x68);
+        opAVX_K_X_XM(k, x, op, T_F2|T_0F38|T_YMM|T_EVEX|T_NO_MASK|T_EW1|T_B64, 0x68);
     }
     void vpabsq(Xmm x, Operand op) { opAVX_X_XM_IMM(x, op, T_66|T_0F38|T_MUST_EVEX|T_EW1|T_B64|T_YMM, 0x1F); }
     void vpandd(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F|T_W0|T_YMM|T_MUST_EVEX|T_B32, 0xDB); }
@@ -8373,8 +8349,8 @@ else
     void vpblendmw(Xmm x1, Xmm x2, Operand op) { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_EW1|T_YMM|T_MUST_EVEX, 0x66); }
     void vpbroadcastb(Xmm x, Reg8 r) { opVex(x, null, r, T_66|T_0F38|T_W0|T_YMM|T_MUST_EVEX, 0x7A); }
     void vpbroadcastd(Xmm x, Reg32 r) { opVex(x, null, r, T_66|T_0F38|T_W0|T_YMM|T_MUST_EVEX, 0x7C); }
-    void vpbroadcastmb2q(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_YMM|T_MUST_EVEX|T_EW1, 0x2A); }
-    void vpbroadcastmw2d(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_YMM|T_MUST_EVEX|T_W0, 0x3A); }
+    void vpbroadcastmb2q(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_YMM|T_MUST_EVEX|T_NO_MASK|T_EW1, 0x2A); }
+    void vpbroadcastmw2d(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_YMM|T_MUST_EVEX|T_NO_MASK|T_W0, 0x3A); }
     void vpbroadcastw(Xmm x, Reg16 r) { opVex(x, null, r, T_66|T_0F38|T_W0|T_YMM|T_MUST_EVEX, 0x7B); }
     void vpcmpb(Opmask k, Xmm x, Operand op, uint8_t imm)
      { opAVX_K_X_XM(k, x, op, T_66|T_0F3A|T_W0|T_YMM|T_MUST_EVEX, 0x3F, imm); }
@@ -8498,17 +8474,17 @@ else
      { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_EW1|T_YMM|T_MUST_EVEX|T_B64, 0x39); }
     void vpminuq(Xmm x1, Xmm x2, Operand op)
      { opAVX_X_X_XM(x1, x2, op, T_66|T_0F38|T_EW1|T_YMM|T_MUST_EVEX|T_B64, 0x3B); }
-    void vpmovb2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_W0, 0x29); }
-    void vpmovd2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_W0, 0x39); }
+    void vpmovb2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_W0, 0x29); }
+    void vpmovd2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_W0, 0x39); }
     void vpmovdb(Operand op, Xmm x)
      { opX_XM(op, x, T_N4|T_N_VL|T_F3|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x31); }
     void vpmovdw(Operand op, Xmm x)
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x33); }
-    void vpmovm2b(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_W0, 0x28); }
-    void vpmovm2d(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_W0, 0x38); }
-    void vpmovm2q(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_EW1, 0x38); }
-    void vpmovm2w(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_EW1, 0x28); }
-    void vpmovq2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_EW1, 0x39); }
+    void vpmovm2b(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_W0, 0x28); }
+    void vpmovm2d(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_W0, 0x38); }
+    void vpmovm2q(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_EW1, 0x38); }
+    void vpmovm2w(Xmm x, Opmask k) { opVex(x, null, k, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_EW1, 0x28); }
+    void vpmovq2m(Opmask k, Xmm x) { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_EW1, 0x39); }
     void vpmovqb(Operand op, Xmm x)
      { opX_XM(op, x, T_N2|T_N_VL|T_F3|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x32); }
     void vpmovqd(Operand op, Xmm x)
@@ -8540,7 +8516,7 @@ else
     void vpmovuswb(Operand op, Xmm x)
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x10); }
     void vpmovw2m(Opmask k, Xmm x)
-     { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_YMM|T_EW1, 0x29); }
+     { opVex(k, null, x, T_F3|T_0F38|T_MUST_EVEX|T_NO_MASK|T_YMM|T_EW1, 0x29); }
     void vpmovwb(Operand op, Xmm x)
      { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_0F38|T_W0|T_YMM|T_MUST_EVEX|T_M_K, 0x30); }
     void vpmullq(Xmm x1, Xmm x2, Operand op)
@@ -8786,13 +8762,13 @@ else
     void vsubsh(Xmm xmm, Operand op1, Operand op2 = Operand())
      { opAVX_X_X_XM(xmm, op1, op2, T_MAP5|T_F3|T_W0|T_MUST_EVEX|T_ER_X|T_N2, 0x5C); }
     void vucomish(Xmm x, Operand op)
-     { opAVX_X_XM_IMM(x, op, T_N2|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX, 0x2E); }
+     { opAVX_X_XM_IMM(x, op, T_N2|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2E); }
     void vucomxsd(Xmm x, Operand op)
-     { opAVX_X_XM_IMM(x, op, T_N8|T_F2|T_0F|T_EW1|T_SAE_X|T_MUST_EVEX, 0x2E); }
+     { opAVX_X_XM_IMM(x, op, T_N8|T_F2|T_0F|T_EW1|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2E); }
     void vucomxsh(Xmm x, Operand op)
-     { opAVX_X_XM_IMM(x, op, T_N2|T_F3|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX, 0x2E); }
+     { opAVX_X_XM_IMM(x, op, T_N2|T_F3|T_MAP5|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2E); }
     void vucomxss(Xmm x, Operand op)
-     { opAVX_X_XM_IMM(x, op, T_N4|T_F3|T_0F|T_W0|T_SAE_X|T_MUST_EVEX, 0x2E); }
+     { opAVX_X_XM_IMM(x, op, T_N4|T_F3|T_0F|T_W0|T_SAE_X|T_MUST_EVEX|T_NO_MASK, 0x2E); }
 
     version (XBYAK64)
     {
@@ -8839,9 +8815,9 @@ else
         void vcvtbf62hf8(Xmm x, Xmm op)
          { opVex(x, null, op, T_66|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX, 0x37); }
         void vcvtbf82bf4s(Operand op, Xmm x)
-         { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX, 0x3D); }
+         { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX|T_NO_MASK, 0x3D); }
         void vcvtbf82bf6s(Xmm x, Xmm op)
-         { opVex(op, null, x, T_F3|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX, 0x3E); }
+         { opVex(op, null, x, T_F3|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX|T_NO_MASK, 0x3E); }
         void vcvtbf82ps(Xmm x, Operand op)
          { opX_XM(op, x, T_N4|T_N_VL|T_MAP5|T_EW1|T_YMM|T_MUST_EVEX, 0x36); }
         void vcvtbiasps2bf8(Xmm x1, Xmm x2, Operand op)
@@ -8854,8 +8830,8 @@ else
          { opCvtBias(x1, x2, op, T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_B32, 0x3A, true); }
         void vcvthf62hf8(Xmm x, Xmm op) { opVex(x, null, op, T_66|T_MAP5|T_W0|T_YMM|T_MUST_EVEX, 0x37); }
         void vcvthf82bf4s(Operand op, Xmm x)
-         { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX, 0x3D); }
-        void vcvthf82hf6s(Xmm x, Xmm op) { opVex(op, null, x, T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX, 0x3C); }
+         { opCvt_xx_xy_yz(x, op, T_N8|T_N_VL|T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_NO_MASK, 0x3D); }
+        void vcvthf82hf6s(Xmm x, Xmm op) { opVex(op, null, x, T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_NO_MASK, 0x3C); }
         void vcvthf82ps(Xmm x, Operand op) { opX_XM(op, x, T_N4|T_N_VL|T_MAP5|T_W0|T_YMM|T_MUST_EVEX, 0x36); }
         void vcvtps2bf8(Xmm x, Operand op) { opCvt_xx_yx_zx(x, op, T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_B32, 0x39); }
         void vcvtps2bf8s(Xmm x, Operand op) { opCvt_xx_yx_zx(x, op, T_F3|T_MAP5|T_W0|T_YMM|T_MUST_EVEX|T_B32, 0x3B); }

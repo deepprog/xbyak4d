@@ -139,6 +139,28 @@ void vmovhl_mem()
 	scope code = new Code();
 }
 
+@("no_mask")
+unittest
+{
+	no_mask();
+}
+
+void no_mask()
+{
+	scope tc = TestCount(__FUNCTION__);
+	class Code : CodeGenerator
+	{
+		this()
+		{
+			// T_NO_MASK : opmask is not supported
+			tc.TEST_EXCEPTION!XError({ vmovhpd(xmm1|k1, xmm2, ptr[eax]); });
+			tc.TEST_EXCEPTION!XError({ vaesenc(zmm1|k1, zmm2, zmm3); });
+			tc.TEST_NO_EXCEPTION({ vaesenc(zmm1, zmm2, zmm3); });
+			tc.TEST_NO_EXCEPTION({ vaddps(zmm1|k1, zmm2, zmm3); });
+		}
+	}
+	scope code = new Code();
+}
 
 @("compOperand")
 unittest
@@ -436,15 +458,7 @@ void kmask()
 				tc.TEST_EXCEPTION!Exception({ kmovd(k1, rax); });
 				tc.TEST_NO_EXCEPTION({ kmovq(k1, rax); });
 			}
-
-static if(XBYAK_ALLOW_K0_MASK == 1)
-{
 			tc.TEST_NO_EXCEPTION({ vmovaps(xm0|k0, ptr[eax]); });
-}
-else
-{
-			tc.TEST_EXCEPTION!Exception({ vmovaps(xm0|k0, ptr[eax]); });
-}	
 			checkT_z();
 		}
 
@@ -3205,7 +3219,7 @@ version (XBYAK64)
 				vcvtusi2ss(xm1|T_rd_sae, xm2, r9);
 			}
 		}
-		
+
 		const uint8_t[] tbl = [
 		0x62, 0xf1, 0xef, 0x38, 0x2a, 0xc8, // vcvtsi2sd(xm1|T_rd_sae,xm2,rax)
 		0x62, 0xd1, 0xef, 0x38, 0x2a, 0xc9, // vcvtsi2sd(xm1|T_rd_sae,xm2,r9)
